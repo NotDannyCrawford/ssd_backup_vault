@@ -1,0 +1,7 @@
+vault
+build/
+*.o
+*.out
+*.dSYM/
+.DS_Store
+notes.txt

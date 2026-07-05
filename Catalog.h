@@ -38,6 +38,12 @@ public:
     Catalog(const Catalog&) = delete;
     Catalog& operator=(const Catalog&) = delete;
 
+    // Group a whole backup into one atomic unit. If the process dies
+    // before commit, SQLite rolls the partial snapshot back on close,
+    // so a half-finished backup can never appear as a valid snapshot.
+    void beginTransaction();
+    void commitTransaction();
+
     // Create a snapshot row, return its id.
     int beginSnapshot(const std::string& source);
 

@@ -40,6 +40,14 @@ void Catalog::exec(const char* sql) {
     }
 }
 
+void Catalog::beginTransaction() {
+    exec("BEGIN TRANSACTION;");
+}
+
+void Catalog::commitTransaction() {
+    exec("COMMIT;");
+}
+
 int Catalog::beginSnapshot(const std::string& source) {
     const char* sql = "INSERT INTO snapshots (source) VALUES (?);";
     sqlite3_stmt* stmt = nullptr;
@@ -47,8 +55,12 @@ int Catalog::beginSnapshot(const std::string& source) {
         throw std::runtime_error(sqlite3_errmsg(db));
     }
     sqlite3_bind_text(stmt, 1, source.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        throw std::runtime_error(std::string("snapshot insert failed: ")
+                                 + sqlite3_errmsg(db));
+    }
     return static_cast<int>(sqlite3_last_insert_rowid(db));
 }
 
@@ -64,8 +76,12 @@ void Catalog::addFile(int snapshotId, const FileRecord& f) {
     sqlite3_bind_text (stmt, 2, f.relPath.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text (stmt, 3, f.hash.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_int64(stmt, 4, f.size);
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        throw std::runtime_error(std::string("file insert failed: ")
+                                 + sqlite3_errmsg(db));
+    }
 }
 
 void Catalog::setNewBytes(int snapshotId, long long bytes) {
@@ -76,8 +92,12 @@ void Catalog::setNewBytes(int snapshotId, long long bytes) {
     }
     sqlite3_bind_int64(stmt, 1, bytes);
     sqlite3_bind_int  (stmt, 2, snapshotId);
-    sqlite3_step(stmt);
+    int rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE) {
+        throw std::runtime_error(std::string("snapshot update failed: ")
+                                 + sqlite3_errmsg(db));
+    }
 }
 
 bool Catalog::snapshotExists(int id) {

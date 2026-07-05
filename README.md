@@ -66,10 +66,12 @@ vault/
 
 Other notes:
 
-- All SQL uses **prepared statements with bound parameters** (no injection, no string-built SQL).
+- **Each backup is one SQLite transaction.** If the process dies mid-backup (crash, power loss, unplugged drive), the partial snapshot rolls back, so the catalog can never list a half-finished backup as a valid recovery point.
+- All SQL uses **prepared statements with bound parameters** (no injection, no string-built SQL), and every write is checked, a failed insert (e.g. disk full) aborts loudly instead of silently dropping records.
 - The tool checks the vault is reachable before doing anything ("is the SSD connected?"), and refuses to back the vault up into itself.
 - Unreadable files are reported and skipped, never silently mis-stored.
 - **FNV-1a** keeps the tool dependency-free; a hardened version would use a cryptographic hash (SHA-256) so collisions can't be forged deliberately.
+- **Known limitation:** there is a small window between hashing a file and copying it into the vault; a file modified in exactly that window would produce a blob that doesn't match its name. `vault verify` catches this class of problem after the fact; a hardened version would hash while copying.
 
 ## Build & run
 

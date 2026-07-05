@@ -62,12 +62,19 @@ int cmdBackup(const fs::path& vault, const fs::path& source) {
 
     Catalog catalog(vault);
     ObjectStore store(vault);
+
+    // The whole backup is one transaction: if we die before commit, the
+    // partial snapshot rolls back and can never be listed as valid.
+    catalog.beginTransaction();
     int snapId = catalog.beginSnapshot(fs::weakly_canonical(source).string());
 
     int scanned = 0, stored = 0, deduped = 0, skipped = 0;
     long long bytesWritten = 0, bytesDeduped = 0;
 
-    for (const auto& entry : fs::recursive_directory_iterator(source)) {
+    // skip_permission_denied: one unreadable subfolder shouldn't abort
+    // the entire backup.
+    for (const auto& entry : fs::recursive_directory_iterator(
+             source, fs::directory_options::skip_permission_denied)) {
         if (!entry.is_regular_file()) continue;
         scanned++;
 
@@ -96,6 +103,7 @@ int cmdBackup(const fs::path& vault, const fs::path& source) {
         catalog.addFile(snapId, {relPath, hash, size});
     }
     catalog.setNewBytes(snapId, bytesWritten);
+    catalog.commitTransaction();
 
     std::cout << "Snapshot " << snapId << " of " << source.string() << "\n"
               << "  " << scanned << " files scanned, " << stored

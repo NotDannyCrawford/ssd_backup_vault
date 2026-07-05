@@ -82,7 +82,9 @@ g++ -std=c++17 *.cpp -o vault -lsqlite3
 
 ## Possible next steps
 
-- Compression and encryption of blobs at rest
+- **Cloud targets via a `StorageBackend` interface.** `ObjectStore` currently writes to one hardcoded destination (a local path). The refactor is to extract an abstract `StorageBackend` (pure virtual `has` / `put` / `get`) with `LocalBackend` as the first implementation and `S3Backend` as the second, so `--vault s3://bucket` picks a subclass and the backup engine never knows the difference. Content-addressed blobs make cloud sync cheap by design: write-once objects, nothing is ever re-uploaded. (In the meantime, `aws s3 sync vault/ s3://bucket` replicates a vault offsite with zero code.)
+- Client-side encryption of blobs before they leave the machine
+- Compression of blobs at rest
 - Single-file restore (`vault restore <id> --file <path>`)
 - A `status` command: vault size, blob count, dedup ratio
 - Snapshot pruning with retention rules (currently append-only by design)
